@@ -21,6 +21,16 @@ P(Yes) / P(No) for each job via SGLang's `/v1/score`.
 
 Two replicas, 10 searches/s, mixed workload. Details in [docs/results.md](docs/results.md).
 
+## Design notes
+
+- **Cost = jobs in flight, not requests.** Search sizes range from 10 to 100 jobs, so counting requests
+  balances poorly. In-flight cost is added on send and removed when the response returns, so estimates never drift.
+- **Timeouts as failures.** A stopped Modal replica holds requests until a replacement starts instead of
+  refusing them, so error-only health checks never fire. A 5 s deadline turns hangs into detectable failures.
+- **Retries are safe** because scoring is idempotent.
+- **Load is open-model** (fixed arrival rate), so a slow server shows up as latency and dropped arrivals
+  rather than being hidden by clients waiting.
+
 ## Layout
 
 ```
