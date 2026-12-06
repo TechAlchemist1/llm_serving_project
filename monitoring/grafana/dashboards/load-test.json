@@ -1,0 +1,88 @@
+{
+  "uid": "load-test",
+  "title": "Load test: k6 vs SGLang",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "testid",
+        "label": "Run",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": { "query": "label_values(k6_vus, testid)", "refId": "q" },
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "sort": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row", "title": "Load generator",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 1 }
+    },
+    {
+      "id": 1, "type": "timeseries", "title": "Busy VUs vs max VUs",
+      "description": "When busy VUs reach the max, k6 cannot send new arrivals and drops them.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 1, "w": 12, "h": 8 },
+      "targets": [
+        { "refId": "A", "expr": "sum(k6_vus{testid=~\"$testid\"})", "legendFormat": "busy VUs" },
+        { "refId": "B", "expr": "sum(k6_vus_max{testid=~\"$testid\"})", "legendFormat": "max VUs" }
+      ]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Requests sent vs dropped (per second)",
+      "description": "Dropped = arrivals k6 never sent because no VU was free. Not a server failure.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 1, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "reqps" } },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(k6_http_reqs_total{testid=~\"$testid\"}[15s]))", "legendFormat": "sent & answered /s" },
+        { "refId": "B", "expr": "sum(rate(k6_dropped_iterations_total{testid=~\"$testid\"}[15s]))", "legendFormat": "dropped /s" }
+      ]
+    },
+    {
+      "type": "row", "title": "Service",
+      "gridPos": { "x": 0, "y": 9, "w": 24, "h": 1 }
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Client latency (p50 / p95)",
+      "description": "Per 5 s remote-write window.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 10, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        { "refId": "A", "expr": "max(k6_http_req_duration_p50{testid=~\"$testid\"})", "legendFormat": "median" },
+        { "refId": "B", "expr": "max(k6_http_req_duration_p95{testid=~\"$testid\"})", "legendFormat": "p95" }
+      ]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "SGLang running vs queued requests (per replica)",
+      "description": "Sequences being processed vs waiting inside SGLang. Scraped every 5 s.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 10, "w": 12, "h": 8 },
+      "targets": [
+        { "refId": "A", "expr": "sum by (worker) (sglang:num_running_reqs)", "legendFormat": "running ({{worker}})" },
+        { "refId": "B", "expr": "sum by (worker) (sglang:num_queue_reqs)", "legendFormat": "queued ({{worker}})" }
+      ]
+    },
+    {
+      "id": 5, "type": "stat", "title": "Replica scrape status",
+      "description": "1 = Prometheus reached SGLang /metrics. 0 = down. No value = app not served.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 18, "w": 6, "h": 4 },
+      "targets": [ { "refId": "A", "expr": "up{job=\"sglang\"}", "legendFormat": "{{worker}}" } ]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Failed requests (fraction)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 6, "y": 18, "w": 18, "h": 4 },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0 } },
+      "targets": [ { "refId": "A", "expr": "max(k6_http_req_failed_rate{testid=~\"$testid\"})", "legendFormat": "failed" } ]
+    }
+  ]
+}

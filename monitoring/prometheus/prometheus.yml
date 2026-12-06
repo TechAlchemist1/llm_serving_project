@@ -1,0 +1,22 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # SGLang metrics from each replica. Replace the hosts with the URLs printed by `modal serve`.
+  - job_name: sglang
+    scheme: https
+    metrics_path: /metrics
+    scrape_timeout: 4s
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/sglang_api_key
+    static_configs:
+      - targets: ["<workspace>--llm-serving-router-replica-a-dev.modal.run"]
+        labels: { worker: replica-a }
+      - targets: ["<workspace>--llm-serving-router-replica-b-dev.modal.run"]
+        labels: { worker: replica-b }

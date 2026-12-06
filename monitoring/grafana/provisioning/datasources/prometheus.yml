@@ -1,0 +1,12 @@
+# Grafana runs in its own container, so "localhost" there means Grafana itself.
+# It reaches Prometheus by its Compose service name instead.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    jsonData:
+      timeInterval: 5s
